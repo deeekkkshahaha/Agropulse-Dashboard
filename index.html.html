@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AgroPulse</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap">
+<style>
+:root{--bg:#E6EBDD;--p:#F4F6EE;--ink:#1E2B22;--mute:#566358;--line:#C5CDB8;--g:#2F7A32;--b:#B8442A;--w:#2A7DA6;--a:#B7791F;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.5 "Bricolage Grotesque",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.wrap{max-width:1000px;margin:0 auto;padding:16px}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+h1{margin:0;font-size:30px;font-weight:800;letter-spacing:-.02em}
+h2{margin:0 0 8px;font-size:22px;font-weight:800}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+nav a{padding:6px 14px;border-radius:99px;background:var(--p);border:1px solid var(--line);color:var(--ink);text-decoration:none;font-size:16px}
+button,select,input{font:inherit;padding:9px 14px;border-radius:10px;border:1px solid var(--ink);background:var(--p);color:var(--ink)}
+button{cursor:pointer}button.pri{background:var(--ink);color:var(--p)}
+:focus-visible{outline:3px solid var(--w);outline-offset:2px}
+.chip{padding:4px 12px;border-radius:99px;background:var(--p);border:1px solid var(--line);font-size:15px}
+.bar2{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.panel{background:var(--p);border:1px solid var(--line);border-radius:16px;padding:18px;margin-top:16px}
+#banner{border-radius:16px;padding:20px;color:#fff;font-size:26px;font-weight:800;line-height:1.25;background:var(--mute)}
+#banner small{display:block;font-size:17px;font-weight:400;margin-top:6px}
+.tiles,.graphs{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.graphs{grid-template-columns:repeat(auto-fit,minmax(290px,1fr))}
+.tile,.gcard{border:1px solid var(--line);border-radius:12px;padding:12px;background:#fff}
+.tile b{font-size:34px;font-weight:800;display:block;line-height:1.1}
+.bar{height:10px;border-radius:6px;background:#E4E8DC;margin-top:8px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--w);width:0;transition:width .6s}
+.g{color:var(--g)}.b{color:var(--b)}.w{color:var(--w)}.a{color:var(--a)}.m{color:var(--mute)}
+.item{border-left:6px solid var(--mute);padding:6px 12px;margin:10px 0;background:#fff;border-radius:0 10px 10px 0}
+.item[data-s=g]{border-color:var(--g)}.item[data-s=b]{border-color:var(--b)}.item[data-s=w]{border-color:var(--w)}.item[data-s=a]{border-color:var(--a)}
+.item strong{display:block}
+#fc{font-size:24px;font-weight:800}
+#chat{height:260px;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px}
+.msg{margin:6px 0;padding:8px 12px;border-radius:12px;max-width:88%;width:fit-content}
+.me{background:var(--ink);color:var(--p);margin-left:auto}.bot{background:#E9F0E3}
+.row{display:flex;gap:8px;margin-top:8px}.row input{flex:1;min-width:0}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.chips button{font-size:15px;padding:6px 12px}
+canvas{display:block;width:100%;height:190px}
+.small{font-size:15px;color:var(--mute)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>AgroPulse</h1>
+  <div class="bar2">
+    <span id="chip" class="chip">Not connected</span>
+    <label class="small">Crop <select id="crop" aria-label="Crop"></select></label>
+    <button id="conn" class="pri">Connect to ThingSpeak</button>
+    <button id="demo">Demo</button>
+  </div>
+</header>
+<nav><a href="#now">Right now</a><a href="#doctor">Soil doctor</a><a href="#dry">Dry-out forecast</a><a href="#ask">Ask AgroPulse</a><a href="#graphs">Graphs</a></nav>
+<div id="banner">Press “Connect to ThingSpeak” to see your soil.</div>
+<p class="small" id="err"></p>
+
+<section class="panel" id="now"><h2>Right now</h2><div class="tiles" id="tiles"></div></section>
+
+<section class="panel" id="doctor"><h2>Soil doctor</h2><div id="docList"></div>
+<p class="small">General farming advice from your sensor readings. For exact lime or fertilizer amounts, get a soil test at your nearest Krishi Vigyan Kendra.</p></section>
+
+<section class="panel" id="dry"><h2>Dry-out forecast</h2><div id="fc">Collecting data…</div><p class="small" id="fcNote"></p></section>
+
+<section class="panel" id="ask"><h2>Ask AgroPulse</h2>
+<div id="chat"></div>
+<div class="chips" id="chips"></div>
+<div class="row"><input id="q" placeholder="Type your question, for example: Should I water now?" aria-label="Your question"><button id="send" class="pri">Ask</button></div>
+<p class="small">Answers come from your live readings and standard farming guidelines. It is not a doctor for plants, so check with an agriculture officer for big decisions.</p></section>
+
+<section class="panel" id="graphs"><h2>Graphs</h2><div class="graphs">
+<div class="gcard"><b>Soil moisture (%)</b><div class="small">Green band is the ideal range. Red dashed line is the forecast.</div><canvas id="g1"></canvas></div>
+<div class="gcard"><b>Soil temperature (°C)</b><canvas id="g2"></canvas></div>
+<div class="gcard"><b>Air temperature (°C)</b><canvas id="g3"></canvas></div>
+<div class="gcard"><b>Air humidity (%)</b><canvas id="g4"></canvas></div>
+<div class="gcard"><b>Soil pH (0 to 14)</b><canvas id="g5"></canvas></div>
+</div></section>
+</div>
+<script>
+const $=id=>document.getElementById(id),H=36e5;
+// [dry below %, wet above %, pH low, pH high] approximate guide values
+const CROPS={'General crops':[40,70,6,7.5],Tomato:[50,75,6,6.8],Chilli:[40,65,6,7],Maize:[45,70,5.8,7],Wheat:[35,60,6,7.5],'Rice (paddy)':[70,100,5.5,7],Ragi:[30,55,5.5,7.5]};
+let hist=[],timer=null,cfg={};
+try{cfg=JSON.parse(localStorage.getItem('ap')||'{}')}catch(e){}
+$('crop').innerHTML=Object.keys(CROPS).map(k=>`<option>${k}</option>`).join('');
+const crop=()=>CROPS[$('crop').value],last=()=>hist.length?hist[hist.length-1]:null;
+const f=(v,d=0)=>v==null?'--':v.toFixed(d);
+const hm=t=>new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+const hrs=h=>h<1?Math.round(h*60)+' minutes':(h<10?h.toFixed(1):Math.round(h))+' hours';
+const phOK=v=>v!=null&&v>=0&&v<=14;
+
+function load(feeds){
+  const n=v=>(v==null||v===''||isNaN(v))?null:+v;
+  hist=feeds.map(x=>{const p=n(x.field5);return{t:+new Date(x.created_at),pct:n(x.field1),st:n(x.field2),at:n(x.field3),hum:n(x.field4),phRaw:p,ph:phOK(p)?p:null}});
+  render();
+}
+function predict(){
+  const lo=crop()[0],pts=hist.filter(r=>r.pct!=null&&r.t>Date.now()-2*H);
+  if(pts.length<6||pts[pts.length-1].t-pts[0].t<10*6e4)return{msg:'Collecting a few more readings before I can forecast.',none:1};
+  const t0=pts[0].t,xs=pts.map(r=>(r.t-t0)/H),ys=pts.map(r=>r.pct),n=xs.length;
+  const mx=xs.reduce((a,b)=>a+b)/n,my=ys.reduce((a,b)=>a+b)/n;
+  let sxy=0,sxx=0;xs.forEach((x,i)=>{sxy+=(x-mx)*(ys[i]-my);sxx+=(x-mx)**2});
+  const slope=sxy/sxx,cur=ys.slice(-3).reduce((a,b)=>a+b)/Math.min(3,n);
+  if(cur<lo)return{msg:'The soil is already below the ideal range. Water now.',now:1};
+  if(slope>-0.3)return{msg:'Moisture is steady or rising, so no dry-out is expected soon.',none:1,slope};
+  const h=(cur-lo)/-slope;
+  if(h>48)return{msg:'Moisture is dropping very slowly. No dry-out expected in the next 2 days.',none:1,slope};
+  return{h,slope,at:Date.now()+h*H,msg:`At this rate the soil will need water in about ${hrs(h)} (around ${hm(Date.now()+h*H)}).`};
+}
+function diagnose(){
+  const r=last(),o=[];if(!r)return o;
+  const [lo,hi,pl,ph]=crop(),pr=predict(),add=(s,t,x)=>o.push({s,t,x});
+  if(r.pct!=null){
+    if(r.pct<lo)add('b',`Soil is too dry (${f(r.pct)}%)`,'Water the crop now, slowly, in the early morning or evening, until the soil is damp about 10 cm deep. Cover the soil with straw or dry leaves (mulch) to keep the water in.');
+    else if(r.pct>hi)add('w',`Soil is too wet (${f(r.pct)}%)`,'Stop watering. Make sure extra water can drain away, because soggy soil rots roots. Look out for yellowing leaves.');
+    else add('g',`Soil moisture is good (${f(r.pct)}%)`,'No watering needed now. '+pr.msg);
+  }
+  if(r.phRaw!=null&&r.ph==null)add('a','pH sensor needs checking',`The pH reading (${f(r.phRaw,1)}) is not possible, because pH is only between 0 and 14. Check the pH sensor wiring and calibrate it with pH 4 and pH 7 liquids. Ignore the pH value until then.`);
+  else if(r.ph!=null){
+    if(r.ph<pl)add('b',`Soil is acidic (pH ${f(r.ph,1)})`,'Mix agricultural lime or dolomite and compost into the soil. Ask for the exact amount after a soil test.');
+    else if(r.ph>ph)add('b',`Soil is alkaline (pH ${f(r.ph,1)})`,'Add compost or well-rotted farmyard manure. Gypsum or sulphur can help, so ask for the exact amount after a soil test.');
+    else add('g',`Soil pH is good (${f(r.ph,1)})`,'No action needed for pH.');
+  }
+  if(r.st!=null){
+    if(r.st>35)add('b',`Soil is hot (${f(r.st,1)} °C)`,'Mulch the soil, water in the evening and use shade net if you can.');
+    else if(r.st<15)add('w',`Soil is cold (${f(r.st,1)} °C)`,'Roots grow slowly in cold soil. Cover the soil with mulch or delay sowing.');
+  }
+  if(r.hum!=null){
+    if(r.hum>85)add('a',`Air is very humid (${f(r.hum)}%)`,'Fungal diseases spread fast. Keep plants spaced apart, avoid evening watering and check leaves for spots.');
+    else if(r.hum<30)add('a',`Air is very dry (${f(r.hum)}%)`,'Water evaporates fast. Give lighter, more frequent watering.');
+  }
+  if(r.at!=null&&r.at>38)add('a',`Hot weather (${f(r.at,1)} °C)`,'Water early in the morning and shade young plants in the afternoon.');
+  const rank={b:0,a:1,w:2,g:3};return o.sort((a,b)=>rank[a.s]-rank[b.s]);
+}
+function band(v,lo,hi,lt,ht,lc,hc){return v==null?['No data','m']:v<lo?[lt,lc]:v>hi?[ht,hc]:['Good','g']}
+function render(){
+  const r=last(),[lo,hi,pl,ph]=crop();
+  if(!r){return}
+  const T=[
+    ['Soil moisture',f(r.pct),'%',band(r.pct,lo,hi,'Dry','Too wet','b','w'),r.pct],
+    ['Soil temperature',f(r.st,1),'°C',band(r.st,15,35,'Cold','Hot','w','b')],
+    ['Air temperature',f(r.at,1),'°C',band(r.at,10,38,'Cold','Hot','w','b')],
+    ['Air humidity',f(r.hum),'%',band(r.hum,30,85,'Dry air','Very humid','a','a')],
+    ['Soil pH',r.ph!=null?f(r.ph,1):'--','',r.ph!=null?band(r.ph,pl,ph,'Acidic','Alkaline','b','b'):[r.phRaw!=null?'Check sensor':'No data',r.phRaw!=null?'a':'m']]
+  ];
+  $('tiles').innerHTML=T.map(t=>`<div class="tile"><span class="small">${t[0]}</span><b>${t[1]}<span class="small"> ${t[2]}</span></b><span class="${t[3][1]}"><strong>${t[3][0]}</strong></span>${t[4]!=null?`<div class="bar"><i style="width:${Math.max(0,Math.min(100,t[4]))}%"></i></div>`:''}</div>`).join('');
+  const d=diagnose(),col={b:'var(--b)',a:'var(--a)',w:'var(--w)',g:'var(--g)'},first=d[0];
+  $('docList').innerHTML=d.map(x=>`<div class="item" data-s="${x.s}"><strong>${x.t}</strong>${x.x}</div>`).join('');
+  if(first){$('banner').style.background=col[first.s];$('banner').innerHTML=(first.s==='g'?'Your soil looks healthy':first.t)+'<small>Last reading at '+hm(r.t)+'. See “Soil doctor” below for what to do.</small>'}
+  const pr=predict();
+  $('fc').textContent=pr.now?'Water now':pr.h?'Needs water in about '+hrs(pr.h):'No dry-out expected soon';
+  $('fcNote').textContent=pr.msg+(pr.slope!=null&&pr.slope<0?` Drying by about ${Math.abs(pr.slope).toFixed(1)}% per hour.`:'')+' This is a trend estimate, so rain or watering will change it.';
+  const fc=pr.h?[[pr.at,lo]]:[];
+  plot('g1','pct',{min:0,max:100,color:'#2A7DA6',band:[lo,hi],fc});
+  plot('g2','st',{color:'#B7791F',d:1});plot('g3','at',{color:'#B8442A',d:1});
+  plot('g4','hum',{min:0,max:100,color:'#2F7A32'});plot('g5','ph',{min:0,max:14,color:'#7B4B94',d:1,band:[pl,ph]});
+}
+function plot(id,key,o){
+  const c=$(id),r=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;c.width=w*r;c.height=h*r;
+  const x=c.getContext('2d');x.scale(r,r);
+  const pts=hist.filter(q=>q[key]!=null).map(q=>[q.t,q[key]]),pl=40,pb=20,pt=8,W=w-pl-10,Hh=h-pb-pt,fc=o.fc||[];
+  let lo=o.min,hi=o.max;
+  if(lo==null){const v=pts.map(p=>p[1]);lo=Math.min(...v);hi=Math.max(...v);if(!isFinite(lo)){lo=0;hi=1}const pad=Math.max((hi-lo)*.25,1);lo-=pad;hi+=pad}
+  const t0=pts.length?pts[0][0]:0,t1=Math.max(pts.length?pts[pts.length-1][0]:1,...fc.map(p=>p[0]));
+  const X=t=>pl+(t-t0)/Math.max(t1-t0,1)*W,Y=v=>pt+Hh-(v-lo)/(hi-lo)*Hh;
+  x.font='13px system-ui,sans-serif';x.lineWidth=1;
+  if(o.band){x.fillStyle='rgba(47,122,50,.15)';x.fillRect(pl,Y(o.band[1]),W,Y(o.band[0])-Y(o.band[1]))}
+  x.fillStyle='#566358';x.strokeStyle='#D5DBC9';
+  for(let i=0;i<=3;i++){const v=lo+(hi-lo)*i/3,y=Y(v);x.beginPath();x.moveTo(pl,y);x.lineTo(pl+W,y);x.stroke();x.fillText(v.toFixed(o.d||0),2,y+4)}
+  if(!pts.length){x.fillText('No data yet',pl+10,h/2);return}
+  x.fillText(hm(t0),pl,h-4);x.textAlign='right';x.fillText(hm(t1),pl+W,h-4);x.textAlign='left';
+  x.beginPath();pts.forEach((p,i)=>i?x.lineTo(X(p[0]),Y(p[1])):x.moveTo(X(p[0]),Y(p[1])));
+  x.strokeStyle=o.color;x.lineWidth=2.5;x.lineJoin='round';x.stroke();
+  const L=pts[pts.length-1];x.fillStyle=o.color;x.beginPath();x.arc(X(L[0]),Y(L[1]),4,0,7);x.fill();
+  if(fc.length){x.setLineDash([6,5]);x.beginPath();x.moveTo(X(L[0]),Y(L[1]));x.lineTo(X(fc[0][0]),Y(fc[0][1]));x.strokeStyle='#B8442A';x.stroke();x.setLineDash([])}
+}
+function answer(q){
+  q=q.toLowerCase();const r=last();
+  if(!r)return 'I have no readings yet. Press “Connect to ThingSpeak” first.';
+  const [lo,hi,pl,ph]=crop(),pr=predict(),cn=$('crop').value,has=re=>re.test(q);
+  if(has(/predict|forecast|when|how long|dry out|next/))return pr.msg;
+  if(has(/water|irrigat|thirst|dry|moist/))return r.pct==null?'I have no moisture reading yet.':r.pct<lo?`Yes, water now. Moisture is ${f(r.pct)}%, below the ${lo}% that ${cn} needs. Water slowly in the early morning or evening.`:r.pct>hi?`No. Moisture is ${f(r.pct)}%, above ${hi}%. Let the soil drain.`:`Not yet. Moisture is ${f(r.pct)}%, which is good for ${cn}. ${pr.msg}`;
+  if(has(/\bph\b|acid|alkal|lime|sulphur|sulfur/))return r.ph==null?(r.phRaw!=null?`The pH reading (${f(r.phRaw,1)}) is not possible, so the pH sensor needs wiring and calibration checks.`:'I have no pH reading yet.'):r.ph<pl?`Your soil is acidic (pH ${f(r.ph,1)}). ${cn} likes ${pl} to ${ph}. Add agricultural lime and compost after a soil test.`:r.ph>ph?`Your soil is alkaline (pH ${f(r.ph,1)}). ${cn} likes ${pl} to ${ph}. Add compost, and gypsum or sulphur after a soil test.`:`pH ${f(r.ph,1)} is good for ${cn} (${pl} to ${ph}).`;
+  if(has(/temp|hot|cold|heat|warm/))return `Soil is ${f(r.st,1)} °C and the air is ${f(r.at,1)} °C. `+(r.st>35?'The soil is hot, so mulch it and water in the evening.':r.st<15?'The soil is cold, so growth will be slow.':'Both are in a comfortable range.');
+  if(has(/humid|fung|disease|blight|mold|mould/))return `Air humidity is ${f(r.hum)}%. `+(r.hum>85?'That is high and fungus spreads easily. Keep plants spaced out and avoid evening watering.':r.hum<30?'That is low, so water evaporates quickly.':'That is a normal level.');
+  if(has(/crop|grow|suit|plant|sow/)){if(r.ph==null)return 'I need a working pH reading to suggest crops.';const ok=Object.keys(CROPS).filter(k=>k!=='General crops'&&r.ph>=CROPS[k][2]&&r.ph<=CROPS[k][3]);return ok.length?`With pH ${f(r.ph,1)}, these crops suit your soil: ${ok.join(', ')}. You can adjust watering to match each crop.`:`pH ${f(r.ph,1)} is outside the range of the crops I know. Correct the pH first.`}
+  if(has(/fertili|nutrient|npk|nitrogen|urea/))return 'AgroPulse measures moisture, pH, temperature and humidity, not nitrogen, phosphorus or potassium. Get a soil test at your nearest Krishi Vigyan Kendra for fertilizer amounts. Compost and farmyard manure help most soils.';
+  if(has(/sensor|reading|wrong|calibrat|work|data/))return `Readings come from your ESP32 through ThingSpeak about every 20 seconds. The last one was at ${hm(r.t)}. Soil moisture needs a calibrated sensor, and pH needs pH 4 and pH 7 liquids.`;
+  return 'I can answer questions about watering, dry-out time, pH, temperature, humidity, crops and fertilizer. Try one of the buttons above.';
+}
+function say(t,c){const d=document.createElement('div');d.className='msg '+c;d.textContent=t;$('chat').appendChild(d);$('chat').scrollTop=1e9}
+function ask(q){q=(q||$('q').value).trim();if(!q)return;say(q,'me');say(answer(q),'bot');$('q').value=''}
+['Should I water now?','When will it dry out?','Is my pH okay?','Which crop suits my soil?','Is it too hot?'].forEach(t=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>ask(t);$('chips').appendChild(b)});
+say('Hello! Ask me about your soil. Pick a question below or type your own.','bot');
+$('send').onclick=()=>ask();$('q').onkeydown=e=>{if(e.key==='Enter')ask()};
+
+async function poll(){
+  try{
+    const r=await fetch(`https://api.thingspeak.com/channels/${encodeURIComponent(cfg.id)}/feeds.json?results=500`+(cfg.key?`&api_key=${encodeURIComponent(cfg.key)}`:''));
+    if(!r.ok)throw 0;
+    const d=await r.json();$('err').textContent='';load(d.feeds);
+  }catch(e){$('err').textContent='Could not reach ThingSpeak. Check the Channel ID, the Read API Key and your internet, then press Connect again.'}
+}
+function start(){clearInterval(timer);poll();timer=setInterval(poll,20000)}
+$('conn').onclick=()=>{
+  const id=prompt('ThingSpeak Channel ID:',cfg.id||'3612485');if(!id)return;
+  const key=prompt('Read API Key (from the API Keys tab):',cfg.key||'');if(key===null)return;
+  cfg={id:id.trim(),key:key.trim()};try{localStorage.setItem('ap',JSON.stringify(cfg))}catch(e){}
+  start();
+};
+$('demo').onclick=()=>{
+  clearInterval(timer);const now=Date.now(),fe=[];
+  for(let i=299;i>=0;i--){const k=299-i;fe.push({created_at:new Date(now-i*2e4).toISOString(),field1:(62-k*.045+Math.sin(k/9)).toFixed(1),field2:(28+Math.sin(k/60)).toFixed(1),field3:(30+2*Math.sin(k/50)).toFixed(1),field4:(55+5*Math.sin(k/40)).toFixed(0),field5:(6.6+.2*Math.sin(k/70)).toFixed(2)})}
+  load(fe);$('err').textContent='Showing demo data, not your sensors.';
+};
+$('crop').onchange=render;addEventListener('resize',render);
+setInterval(()=>{const r=last();if(!r)return;const a=Math.round((Date.now()-r.t)/1000);$('chip').textContent=a<120?`Live · last reading ${a} s ago`:`No new data since ${hm(r.t)}`},1000);
+if(cfg.id)start();
+</script>
+</body>
+</html>
